@@ -32,6 +32,30 @@ const users = [
 
 const projectsIndex = new Map(projects.map(project => [project.id, project]))
 
+function authenticate(req, res, next) {
+    const authHeader = req.headers.authorization
+    if (!authHeader) {
+        return res.status(401).json({ message: "لا يوجد توكن" })
+    }
+
+    const token = authHeader.split(" ")[1]
+    if (!token) {
+        return res.status(401).json({ message: "توكن غير صالح" })
+    }
+
+    try {
+        const decoded = jwt.verify(token, SECRET_KEY)
+        const user = users.find(u => u.id === decoded.id)
+        if (!user) {
+            return res.status(401).json({ message: "توكن غير صالح" })
+        }
+        req.user = user
+        next()
+    } catch (e) {
+        return res.status(401).json({ message: "توكن غير صالح" })
+    }
+}
+
 function isDateWithinRange(value, range) {
     const date = new Date(value)
     return date >= range.from && date <= range.to
@@ -108,7 +132,7 @@ app.post("/logout", (req, res) => {
     res.json({ message: "تم تسجيل الخروج" })
 })
 
-app.get("/api/v1/stats/kpis", (req, res) => {
+app.get("/api/v1/stats/kpis", authenticate, (req, res) => {
     let range
     try {
         range = parseDateRange(req.query.from, req.query.to)
@@ -189,7 +213,7 @@ app.get("/api/v1/stats/kpis", (req, res) => {
     })
 })
 
-app.get("/api/v1/stats/commitments", (req, res) => {
+app.get("/api/v1/stats/commitments", authenticate, (req, res) => {
     let range
     try {
         range = parseDateRange(req.query.from, req.query.to)
@@ -212,7 +236,7 @@ app.get("/api/v1/stats/commitments", (req, res) => {
     res.json(grouped)
 })
 
-app.get("/api/v1/stats/submissions-by-sector", (req, res) => {
+app.get("/api/v1/stats/submissions-by-sector", authenticate, (req, res) => {
     let range
     try {
         range = parseDateRange(req.query.from, req.query.to)
@@ -243,7 +267,7 @@ app.get("/api/v1/stats/submissions-by-sector", (req, res) => {
     res.json(response)
 })
 
-app.get("/api/v1/stats/kyc-funnel", (req, res) => {
+app.get("/api/v1/stats/kyc-funnel", authenticate, (req, res) => {
     let range
     try {
         range = parseDateRange(req.query.from, req.query.to)
@@ -276,7 +300,7 @@ app.get("/api/v1/stats/kyc-funnel", (req, res) => {
     res.json(funnel)
 })
 
-app.get("/api/v1/reports/overdue", (req, res) => {
+app.get("/api/v1/reports/overdue", authenticate, (req, res) => {
     let range
     try {
         range = parseDateRange(req.query.from, req.query.to)
@@ -303,7 +327,7 @@ app.get("/api/v1/reports/overdue", (req, res) => {
     res.json(pagination.items)
 })
 
-app.get("/api/v1/activity", (req, res) => {
+app.get("/api/v1/activity", authenticate, (req, res) => {
     let range
     try {
         range = parseDateRange(req.query.from, req.query.to)
@@ -320,19 +344,8 @@ app.get("/api/v1/activity", (req, res) => {
     res.json(pagination.items)
 })
 
-app.get("/me", (req, res) => {
-    const authHeader = req.headers.authorization
-    if (!authHeader) return res.status(401).json({ message: "لا يوجد توكن" })
-
-    const token = authHeader.split(" ")[1]
-    try {
-        const decoded = jwt.verify(token, SECRET_KEY)
-        const user = users.find(u => u.id === decoded.id)
-        if (!user) throw new Error()
-        res.json(user)
-    } catch (e) {
-        res.status(401).json({ message: "توكن غير صالح" })
-    }
+app.get("/me", authenticate, (req, res) => {
+    res.json(req.user)
 })
 
 app.listen(PORT, () => {
